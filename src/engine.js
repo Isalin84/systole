@@ -4,7 +4,8 @@
 // Ничего не интегрируется: пауза и скраб в любую миллисекунду воспроизводимы.
 import * as THREE from 'three';
 import { createScene } from './scene.js';
-import { makeMaterials, setDeformState, setDeformStatics, setXray, setGlowState } from './materials.js';
+import { createPipeline } from './render/pipeline.js';
+import { makeMaterials, setDeformState, setDeformStatics, setXray, setGlowState, setGlowGain } from './materials.js';
 import { buildVentricles } from './geometry/ventricles.js';
 import { buildAtria } from './geometry/atria.js';
 import { buildVessels } from './geometry/vessels.js';
@@ -19,8 +20,14 @@ import { activationMap, ecgTables } from './conduction.js';
 import { buildConductionTree } from './geometry/conductionTree.js';
 import { SCENARIOS, scenarioByKey } from './content/scenarios.js';
 
-export function createEngine({ canvas }) {
+export function createEngine({ canvas, quality = 'high' } = {}) {
   const { renderer, scene, camera, controls, resize } = createScene(canvas);
+  const pipeline = createPipeline(renderer, scene, camera, quality);
+  setGlowGain(pipeline.glowGain);
+  const bufSize = new THREE.Vector2();
+  function syncPipelineSize() { renderer.getDrawingBufferSize(bufSize); pipeline.setSize(bufSize.x, bufSize.y); }
+  // Качество: high — затенение и ореол, medium — только ореол, off — прямой рендер.
+  function setQuality(q) { pipeline.setQuality(q); setGlowGain(pipeline.glowGain); emit('quality', q); }
   const listeners = {};
   const on = (ev, fn) => { (listeners[ev] ||= []).push(fn); return () => { listeners[ev] = listeners[ev].filter((f) => f !== fn); }; };
   const emit = (ev, ...a) => { for (const f of listeners[ev] || []) f(...a); };
@@ -39,6 +46,17 @@ export function createEngine({ canvas }) {
   const flow = buildFlow({ vessels });
   const conductionTree = buildConductionTree();
   heart.add(ventricles.group, atria.group, vessels.group, valves.group, coronaries.group, flow.points, conductionTree.group);
+
+  // Тени: ткань бросает и принимает; материал глубины берётся у материала
+  // (та же деформация). Дерево проводящей системы и частицы — накладки, не теневые.
+  for (const g of [ventricles.group, atria.group, vessels.group, valves.group, coronaries.group]) {
+    g.traverse((o) => {
+      if (!o.isMesh) return;
+      const dm = o.material.userData && o.material.userData.depthMaterial;
+      if (!dm) return;
+      o.castShadow = true; o.receiveShadow = true; o.customDepthMaterial = dm;
+    });
+  }
 
   // Карта активации → атрибуты aAct/aClock; таблицы ЭКГ из той же карты. Кэш по параметрам.
   const atriaGrids = { la: atria.parts.la.grids, ra: atria.parts.ra.grids };
@@ -142,10 +160,10 @@ export function createEngine({ canvas }) {
     if (!clock.paused) clock.T += Math.min(100, now - clock.last) * clock.speed;
     clock.last = now;
     applyState();
-    resize();
+    if (resize()) syncPipelineSize();
     controls.update();
     cut.update();
-    renderer.render(scene, camera);
+    pipeline.render();
   }
 
   // Снимок в файл через dev-сервер: engine.shot('front', 1600, 1000) → POST /shot.
@@ -153,10 +171,12 @@ export function createEngine({ canvas }) {
     const size = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio(), aspect = camera.aspect;
     renderer.setPixelRatio(1); renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
-    applyState(); cut.update(); renderer.render(scene, camera);
+    syncPipelineSize();
+    applyState(); cut.update(); pipeline.render();
     const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
     renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false);
     camera.aspect = aspect; camera.updateProjectionMatrix();
+    syncPipelineSize();
     const res = await fetch('shot?name=' + encodeURIComponent(name), { method: 'POST', body: blob });
     return res.text();
   }
@@ -165,11 +185,11 @@ export function createEngine({ canvas }) {
   scene.traverse((o) => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.getAttribute('position').count) / 3; });
 
   return {
-    renderer, scene, camera, controls, heart, materials, ventricles, atria, vessels, valves, coronaries, flow, conductionTree,
+    renderer, scene, camera, controls, heart, materials, ventricles, atria, vessels, valves, coronaries, flow, conductionTree, pipeline,
     cut, layers, modes, clock, current, state, ORIENT, applyOrientation, THREE,
     stats: { ...ventricles.stats, ...atria.stats, buildMs, tris },
     scenarios: SCENARIOS,
-    on, applyScenario, applyState, setTime, setCycleTime, setPaused, setSpeed, setEcgMode, setFlowMode, tick, shot,
+    on, applyScenario, applyState, setTime, setCycleTime, setPaused, setSpeed, setEcgMode, setFlowMode, setQuality, tick, shot,
     get timeline() { return state.timeline; }, get activation() { return state.activation; }, get ecgTab() { return state.ecgTab; }, get U() { return state.U; },
   };
 }

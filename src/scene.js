@@ -12,6 +12,10 @@ export function createScene(canvas) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.2;
+  // Тени от ключевого света: собственное затенение даёт объём бороздам,
+  // ушкам, сосудам и коронарным артериям, лежащим на эпикарде.
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x130a0e);
@@ -38,13 +42,28 @@ export function createScene(canvas) {
   rim.position.set(-2, -6, -10);
   scene.add(hemi, key, fill, rim);
 
+  // Тень только от ключевого: камера теней — тесная коробка вокруг сердца
+  // (оно ~±10 см от начала координат), иначе разрешение карты уходит в пустоту.
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  const sc = key.shadow.camera;
+  sc.left = -13; sc.right = 13; sc.top = 13; sc.bottom = -13; sc.near = 1; sc.far = 34;
+  sc.updateProjectionMatrix();
+  // Смещения в сантиметрах: нормальное больше 0,02 стирает тень коронарной
+  // артерии радиусом 1,5 мм, лежащей на эпикарде.
+  key.shadow.bias = -0.00035;
+  key.shadow.normalBias = 0.012;
+  key.shadow.radius = 2.5;
+
+  // Возвращает true, когда размер буфера изменился: по этому признаку
+  // пересобираются таргеты пост-обработки.
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-    }
+    if (canvas.width === Math.floor(w * renderer.getPixelRatio()) && canvas.height === Math.floor(h * renderer.getPixelRatio())) return false;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    return true;
   }
 
   return { renderer, scene, camera, controls, resize };

@@ -34,6 +34,7 @@ function treeMaterial() {
       #include <clipping_planes_pars_fragment>
       uniform float uT, uRR, uPOnset, uPqScale, uGlow, uApdEndo;
       uniform vec3 uGlowColor, uBase;
+      uniform float uGlowGain;
       varying float vAct, vClock, vShade;
       void main() {
         #include <clipping_planes_fragment>
@@ -41,8 +42,8 @@ function treeMaterial() {
         float ph = mod(uT - act + 2.0 * uRR, uRR);
         float front = exp(-ph / 18.0);
         float plateau = 1.0 - smoothstep(uApdEndo - 60.0, uApdEndo + 20.0, ph);
-        float g = smoothstep(0.0, 2.0, ph) * plateau * (0.2 + 1.0 * front);
-        vec3 c = uBase * vShade + uGlowColor * g * uGlow;
+        float base = smoothstep(0.0, 2.0, ph) * plateau;
+        vec3 c = uBase * vShade + uGlowColor * uGlow * (base * 0.2 + base * front * uGlowGain);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

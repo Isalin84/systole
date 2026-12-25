@@ -62,8 +62,10 @@ export function setDeformStatics(U) {
 export const GLOW_UNIFORMS = {
   uT: { value: 0 }, uRR: { value: 923 }, uPOnset: { value: -160 }, uPqScale: { value: 1 }, uGlow: { value: 1 },
   uApdEndo: { value: 300 }, uApdEpi: { value: 250 }, uApdAtr: { value: 160 },
-  uGlowColor: { value: new THREE.Color(0xa8e4ff) },
+  uGlowColor: { value: new THREE.Color(0x49caff) }, uGlowGain: { value: 1 },
 };
+// Усиление свечения: с пост-обработкой волна уходит за единицу, чтобы её поймал ореол.
+export function setGlowGain(g) { GLOW_UNIFORMS.uGlowGain.value = g; }
 export function setGlowState({ t, rr, pOnset, pqScale, glow }) {
   GLOW_UNIFORMS.uT.value = t; GLOW_UNIFORMS.uRR.value = rr; GLOW_UNIFORMS.uPOnset.value = pOnset;
   GLOW_UNIFORMS.uPqScale.value = pqScale; if (glow !== undefined) GLOW_UNIFORMS.uGlow.value = glow;
@@ -76,13 +78,18 @@ export function setDeformState(S = REST_STATE) {
   DEFORM_UNIFORMS.uS2.value = S.s2; DEFORM_UNIFORMS.uC2.value = S.c2;
 }
 
-const VERTEX_DEFORM = /* glsl */`
+// Положение после деформации — общее для ткани, карты теней и ID-прохода.
+export const DEFORM_POSITION = /* glsl */`
   float sysD = uAttrMode > 0.5 ? aDepth : uDepth;
   float sysRegion = uAttrMode > 0.5 ? aRegion : 0.0;
   float sysVa = uAttrMode > 0.5 ? aParam.y : 0.0;
   vec3 sysP0 = systoleDeform(position, sysD, sysRegion, sysVa);
   // Вес зоны гипокинеза для подкраски (только желудочки).
   float sysZ = sysRegion < 1.5 ? uHypo * sysZoneW(atan(position.z, position.x), clamp(position.y / uL, 0.0, 1.0)) : 0.0;
+`;
+
+export const VERTEX_DEFORM = /* glsl */`
+  ${DEFORM_POSITION}
   ${TISSUE_VERT_MAIN}
   // Нормаль — конечными разностями по полю в касательной плоскости.
   // Вырожденные вершины (нулевая нормаль) не должны давать NaN.
@@ -93,6 +100,21 @@ const VERTEX_DEFORM = /* glsl */`
   vec3 sysP2 = systoleDeform(position + sysT2 * 0.02, sysD, sysRegion, sysVa);
   vec3 objectNormal = normalize(cross(sysP1 - sysP0, sysP2 - sysP0));
 `;
+
+// Материал глубины для карты теней: та же деформация, что у ткани. Униформы
+// глубины в стенке — материальные (uDepth/uAttrMode), поэтому на меш ничего
+// вешать не нужно: один материал глубины на один тканевый материал.
+export function makeDepthMaterial(uniforms) {
+  const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  d.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms, DEFORM_UNIFORMS);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\n' + DEFORM_GLSL + '\nattribute float aDepth;\nattribute float aRegion;\nattribute vec2 aParam;\nuniform float uDepth, uAttrMode;')
+      .replace('#include <begin_vertex>', DEFORM_POSITION + '\nvec3 transformed = sysP0;');
+  };
+  d.customProgramCacheKey = () => 'tissue-depth-v1';
+  return d;
+}
 
 const col = (c) => ({ value: new THREE.Color(c) });
 export function makeTissueMaterial(p) {
@@ -115,6 +137,10 @@ export function makeTissueMaterial(p) {
   m.userData.uniforms = uniforms;
   m.userData.cap = p.cap;
   m.userData.palette = p;
+  m.userData.depthMaterial = makeDepthMaterial(uniforms);
+  // Сторона карты теней — обе: изнанка увела бы тень тонких коронарных
+  // артерий за их собственную дальнюю стенку, и контактной тени бы не было.
+  m.clipShadows = true;            // разрез не отбрасывает тень удалённой половины
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, DEFORM_UNIFORMS, GLOW_UNIFORMS);
     shader.vertexShader = shader.vertexShader

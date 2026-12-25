@@ -35,6 +35,7 @@ uniform float uRoughEndo, uRoughEpi, uCcEndo, uCcEpi, uSss, uFiber, uTrabec, uFa
 uniform float uL, uTheta0, uTheta1;
 uniform float uT, uRR, uPOnset, uPqScale, uGlow, uApdEndo, uApdEpi, uApdAtr, uAttrMode;
 uniform vec3 uGlowColor, uZoneColor, uHighlightColor;
+uniform float uGlowGain;
 uniform float uHighlight, uHighlightRegion;
 varying vec3 vRest;
 varying float vDepth;
@@ -45,14 +46,18 @@ varying float vZone;
 ${NOISE_GLSL}
 // Потенциал действия в точке: фронт деполяризации ярко, плато тускло,
 // реполяризация — угасание к концу APD (эпикард гаснет раньше эндокарда).
-float sysGlow() {
-  if (uGlow < 0.5) return 0.0;
+// x — плато (вся деполяризованная мышца, тускло), y — фронт волны.
+// Усиление для ореола идёт только на фронт: если умножать и плато, вся
+// мышца уходит в белое и теряет цвет ткани.
+vec2 sysGlow() {
+  if (uGlow < 0.5) return vec2(0.0);
   float act = vClock > 0.5 ? uPOnset + vAct * uPqScale : vAct;
   float ph = mod(uT - act + 2.0 * uRR, uRR);
   float apd = vClock > 0.5 ? uApdAtr : mix(uApdEndo, uApdEpi, vDepth);
   float front = exp(-ph / 22.0);
   float plateau = 1.0 - smoothstep(apd - 50.0, apd + 30.0, ph);
-  return smoothstep(0.0, 3.0, ph) * plateau * (0.06 + 0.55 * front);
+  float base = smoothstep(0.0, 3.0, ph) * plateau;
+  return vec2(base * 0.06, base * 0.55 * front);
 }
 // Шум, растянутый вдоль волокна: волокно лежит в касательной плоскости
 // под спиральным углом alpha к окружному направлению.
@@ -142,7 +147,7 @@ export const TISSUE_FRAG_SSS = /* glsl */`
 
 // Перед #include <opaque_fragment>: крышка среза и кромка.
 export const TISSUE_FRAG_CAP = /* glsl */`
-float sysG = uAttrMode > 0.5 ? sysGlow() : 0.0;
+vec2 sysG = uAttrMode > 0.5 ? sysGlow() : vec2(0.0);
 if (!gl_FrontFacing && uCapMode > 0.5) {
   vec3 sysCut = mix(uCutEndo, uCutEpi, vDepth) * (1.0 + 0.3 * (sysN - 0.44) + 0.16 * uFiber * (sysFib - 0.5));
   sysCut = mix(sysCut, uZoneColor * 0.75, 0.45 * vZone);
@@ -153,7 +158,7 @@ if (!gl_FrontFacing && uCapMode > 0.5) {
   #endif
   outgoingLight = sysCut * sysLam;
 }
-outgoingLight += uGlowColor * sysG * uGlow;
+outgoingLight += uGlowColor * uGlow * (sysG.x + sysG.y * uGlowGain);
 // Подсветка структуры при наведении/выборе: холодный ободок по Френелю, только в своём регионе.
 if (uHighlight > 0.0 && (uHighlightRegion < -0.5 || abs(vRegion - uHighlightRegion) < 0.5)) {
   float sysFr = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.0);
