@@ -43,7 +43,7 @@ function treeMaterial() {
         float front = exp(-ph / 18.0);
         float plateau = 1.0 - smoothstep(uApdEndo - 60.0, uApdEndo + 20.0, ph);
         float base = smoothstep(0.0, 2.0, ph) * plateau;
-        vec3 c = uBase * vShade + uGlowColor * uGlow * (base * 0.2 + base * front * uGlowGain);
+        vec3 c = uBase * vShade + uGlowColor * uGlow * (base * 0.12 + base * front * uGlowGain);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

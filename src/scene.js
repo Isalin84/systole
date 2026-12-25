@@ -20,7 +20,7 @@ export function createScene(canvas) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x130a0e);
   scene.environment = makeEnvironment(renderer);
-  scene.environmentIntensity = 0.4;
+  scene.environmentIntensity = 0.55;
   scene.add(makeBackground());
 
   const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 300);
@@ -33,12 +33,15 @@ export function createScene(canvas) {
   controls.minDistance = 8;
   controls.maxDistance = 90;
 
-  const hemi = new THREE.HemisphereLight(0x8a94a6, 0x3a1c20, 0.55);
-  const key = new THREE.DirectionalLight(0xffe9d6, 2.0);
+  // Отношение ключа к заполняющему держится высоким: ровный свет со всех
+  // сторон — главная причина, по которой процедурная геометрия выглядит
+  // пластилином. Объём теперь дают тень, затенение в бороздах и этот перепад.
+  const hemi = new THREE.HemisphereLight(0x8a94a6, 0x3a1c20, 0.30);
+  const key = new THREE.DirectionalLight(0xffe9d6, 2.7);
   key.position.set(6, 10, 8);
-  const fill = new THREE.DirectionalLight(0x9fb0e6, 0.6);
+  const fill = new THREE.DirectionalLight(0x9fb0e6, 0.45);
   fill.position.set(-9, 2, -3);
-  const rim = new THREE.DirectionalLight(0xffd2c4, 1.2);
+  const rim = new THREE.DirectionalLight(0xffd2c4, 1.25);
   rim.position.set(-2, -6, -10);
   scene.add(hemi, key, fill, rim);
 

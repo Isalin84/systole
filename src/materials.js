@@ -14,24 +14,29 @@ import { TISSUE_VERT_PARS, TISSUE_VERT_MAIN, TISSUE_FRAG_PARS, TISSUE_FRAG_COLOR
 // Ось крови: венозная → артериальная. Те же цвета пойдут в кровоток (проход 5).
 export const BLOOD = { venous: 0x252b45, arterial: 0x6e1a1c };
 
+// Эпикард блестит: снаружи он смочен серозной жидкостью, и матовая
+// наружная поверхность (ccEpi 0.12, roughEpi 0.7) читалась как резина.
 const MYO = {
   endo: 0x4a2226, epi: 0x7e463d, cutEndo: 0x5e2529, cutEpi: 0x7d3f3a,
-  sss: 0xd94a36, fat: 0xa8845c, roughEndo: 0.42, roughEpi: 0.7, ccEndo: 0.35, ccEpi: 0.12,
-  sssAmount: 0.16, fiber: 1, trabec: 1, fatAmount: 1, cap: 1, rim: 0.1, bump: 3.5,
+  sss: 0xd94a36, fat: 0xa8845c, roughEndo: 0.42, roughEpi: 0.58, ccEndo: 0.35, ccEpi: 0.30,
+  // Волокна и трабекулы подняты: при fiber 1 / bump 3.5 мышца даже вблизи
+  // оставалась гладкой, и вся форма держалась на одних бликах.
+  sssAmount: 0.16, fiber: 2.0, trabec: 1.5, fatAmount: 1, cap: 1, rim: 0.1, bump: 6,
+  aniso: 0.8, wet: 1,
 };
 export const PALETTE = {
   myocardium:    { ...MYO, depth: 'attr' },
   endocardium:   { ...MYO, depth: 0, trabec: 0.6, fatAmount: 0 },           // папиллярные мышцы
   annulus:       { ...MYO, depth: 0.6, cap: 0, fatAmount: 0, fiber: 0.5, trabec: 0 },
   plate:         { ...MYO, depth: 0.3, cap: 0, fatAmount: 0, trabec: 0.5 },
-  arterialWall:  { endo: 0x7a2626, epi: 0x8e2f2c, cutEndo: 0x66201f, cutEpi: 0x742826, sss: 0xd9503c, fat: 0, roughEndo: 0.5, roughEpi: 0.55, ccEndo: 0.3, ccEpi: 0.22, sssAmount: 0.1, fiber: 0.3, trabec: 0, fatAmount: 0, cap: 1, rim: 0.08, bump: 1.5, depth: 1 },
-  venousWall:    { endo: 0x3d4a6c, epi: 0x4a5878, cutEndo: 0x2c3652, cutEpi: 0x343f5c, sss: 0x7f90cc, fat: 0, roughEndo: 0.55, roughEpi: 0.6, ccEndo: 0.28, ccEpi: 0.2, sssAmount: 0.08, fiber: 0.25, trabec: 0, fatAmount: 0, cap: 1, rim: 0.08, bump: 1.5, depth: 1 },
+  arterialWall:  { aniso: 0.25, wet: 0.5, endo: 0x7a2626, epi: 0x8e2f2c, cutEndo: 0x66201f, cutEpi: 0x742826, sss: 0xd9503c, fat: 0, roughEndo: 0.5, roughEpi: 0.55, ccEndo: 0.3, ccEpi: 0.22, sssAmount: 0.1, fiber: 0.3, trabec: 0, fatAmount: 0, cap: 1, rim: 0.08, bump: 1.5, depth: 1 },
+  venousWall:    { aniso: 0.2, wet: 0.5, endo: 0x3d4a6c, epi: 0x4a5878, cutEndo: 0x2c3652, cutEpi: 0x343f5c, sss: 0x7f90cc, fat: 0, roughEndo: 0.55, roughEpi: 0.6, ccEndo: 0.28, ccEpi: 0.2, sssAmount: 0.08, fiber: 0.25, trabec: 0, fatAmount: 0, cap: 1, rim: 0.08, bump: 1.5, depth: 1 },
   arterialLumen: { endo: BLOOD.arterial, epi: BLOOD.arterial, cutEndo: 0x66201f, cutEpi: 0x742826, sss: 0xd9503c, fat: 0, roughEndo: 0.3, roughEpi: 0.3, ccEndo: 0.4, ccEpi: 0.4, sssAmount: 0.03, fiber: 0, trabec: 0, fatAmount: 0, cap: 1, rim: 0.08, bump: 0, depth: 0 },
   venousLumen:   { endo: BLOOD.venous, epi: BLOOD.venous, cutEndo: 0x2c3652, cutEpi: 0x343f5c, sss: 0x7f90cc, fat: 0, roughEndo: 0.3, roughEpi: 0.3, ccEndo: 0.4, ccEpi: 0.4, sssAmount: 0.03, fiber: 0, trabec: 0, fatAmount: 0, cap: 1, rim: 0.08, bump: 0, depth: 0 },
   occlusion:     { endo: 0x241214, epi: 0x241214, cutEndo: 0x1a0d0e, cutEpi: 0x1a0d0e, sss: 0x000000, fat: 0, roughEndo: 0.75, roughEpi: 0.75, ccEndo: 0.1, ccEpi: 0.1, sssAmount: 0, fiber: 0, trabec: 0, fatAmount: 0, cap: 0, rim: 0, bump: 0, depth: 1 },
-  coronary:      { endo: 0x9a2f2a, epi: 0x9a2f2a, cutEndo: 0x66201f, cutEpi: 0x66201f, sss: 0xd9503c, fat: 0, roughEndo: 0.42, roughEpi: 0.42, ccEndo: 0.45, ccEpi: 0.45, sssAmount: 0.12, fiber: 0, trabec: 0, fatAmount: 0, cap: 1, rim: 0.08, bump: 0, depth: 1 },
-  valve:         { endo: 0xd8cab4, epi: 0xd8cab4, cutEndo: 0xbfae96, cutEpi: 0xbfae96, sss: 0xffd0a8, fat: 0, roughEndo: 0.48, roughEpi: 0.48, ccEndo: 0.55, ccEpi: 0.55, sssAmount: 0.22, fiber: 0.15, trabec: 0, fatAmount: 0, cap: 0, rim: 0.05, bump: 1.5, depth: 0, sheen: 0.3 },
-  chordae:       { endo: 0xe6dfd0, epi: 0xe6dfd0, cutEndo: 0xb3a792, cutEpi: 0xb3a792, sss: 0xffd0a8, fat: 0, roughEndo: 0.5, roughEpi: 0.5, ccEndo: 0.3, ccEpi: 0.3, sssAmount: 0.15, fiber: 0, trabec: 0, fatAmount: 0, cap: 1, rim: 0.04, bump: 0, depth: 0 },
+  coronary:      { aniso: 0.2, wet: 0.7, endo: 0x9a2f2a, epi: 0x9a2f2a, cutEndo: 0x66201f, cutEpi: 0x66201f, sss: 0xd9503c, fat: 0, roughEndo: 0.42, roughEpi: 0.42, ccEndo: 0.45, ccEpi: 0.45, sssAmount: 0.12, fiber: 0, trabec: 0, fatAmount: 0, cap: 1, rim: 0.08, bump: 0, depth: 1 },
+  valve:         { aniso: 0.45, wet: 0.6, endo: 0xd8cab4, epi: 0xd8cab4, cutEndo: 0xbfae96, cutEpi: 0xbfae96, sss: 0xffd0a8, fat: 0, roughEndo: 0.48, roughEpi: 0.48, ccEndo: 0.55, ccEpi: 0.55, sssAmount: 0.22, fiber: 0.15, trabec: 0, fatAmount: 0, cap: 0, rim: 0.05, bump: 1.5, depth: 0, sheen: 0.3 },
+  chordae:       { aniso: 0.6, wet: 0.3, endo: 0xe6dfd0, epi: 0xe6dfd0, cutEndo: 0xb3a792, cutEpi: 0xb3a792, sss: 0xffd0a8, fat: 0, roughEndo: 0.5, roughEpi: 0.5, ccEndo: 0.3, ccEpi: 0.3, sssAmount: 0.15, fiber: 0, trabec: 0, fatAmount: 0, cap: 1, rim: 0.04, bump: 0, depth: 0 },
 };
 
 // Общие униформы деформации: постоянные из геометрии + состояние цикла.
@@ -120,7 +125,7 @@ const col = (c) => ({ value: new THREE.Color(c) });
 export function makeTissueMaterial(p) {
   const m = new THREE.MeshPhysicalMaterial({
     color: 0xffffff, roughness: 0.5, metalness: 0, side: THREE.DoubleSide,
-    clearcoat: 1, clearcoatRoughness: 0.4, envMapIntensity: 0.35,
+    clearcoat: 1, clearcoatRoughness: 0.45, envMapIntensity: 0.35,
     sheen: p.sheen || 0, sheenColor: new THREE.Color(0xffe8d0), sheenRoughness: 0.6,
   });
   const uniforms = {
@@ -133,6 +138,7 @@ export function makeTissueMaterial(p) {
     uSss: { value: p.sssAmount }, uFiber: { value: p.fiber }, uTrabec: { value: p.trabec }, uFat: { value: p.fatAmount },
     uCapMode: { value: p.cap }, uRim: { value: p.rim }, uBump: { value: p.bump }, uNoiseScale: { value: 1.6 },
     uHighlight: { value: 0 }, uHighlightRegion: { value: -1 }, uHighlightColor: col(0xd8ecff),
+    uAniso: { value: p.aniso === undefined ? 0 : p.aniso }, uWet: { value: p.wet === undefined ? 0 : p.wet },
   };
   m.userData.uniforms = uniforms;
   m.userData.cap = p.cap;
@@ -156,7 +162,7 @@ export function makeTissueMaterial(p) {
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + TISSUE_FRAG_SSS)
       .replace('#include <opaque_fragment>', TISSUE_FRAG_CAP + '\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'tissue-v4' + (p.sheen ? '-sheen' : '');
+  m.customProgramCacheKey = () => 'tissue-v5' + (p.sheen ? '-sheen' : '');
   return m;
 }
 
