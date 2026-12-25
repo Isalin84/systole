@@ -18,6 +18,10 @@ export function mountControls(engine, ui, el) {
       <span>Кровоток</span>
       <div class="seg" data-seg="flow"><button type="button" data-v="0">нет</button><button type="button" data-v="1">частицы</button><button type="button" data-v="2">сквозь стенки</button></div>
     </div>
+    <div class="row">
+      <span>Качество</span>
+      <div class="seg" data-seg="quality"><button type="button" data-v="high">высокое</button><button type="button" data-v="medium">среднее</button><button type="button" data-v="off">простое</button></div>
+    </div>
     <h2>Разрез</h2>
     <div class="seg seg-wrap" data-seg="cut">${cuts.map(([k, n]) => `<button type="button" data-v="${k}">${n}</button>`).join('')}</div>
     <div class="row cut-level" hidden><span>Уровень</span><input type="range" min="-1" max="12" step="0.25" aria-label="Уровень среза"></div>
@@ -33,6 +37,7 @@ export function mountControls(engine, ui, el) {
       if (seg.dataset.seg === 'ecg') engine.setEcgMode(Number(v));
       else if (seg.dataset.seg === 'flow') { engine.setFlowMode(Number(v)); engine.layers.flow.visible = Number(v) > 0; }
       else if (seg.dataset.seg === 'cut') engine.cut.setMode(v);
+      else if (seg.dataset.seg === 'quality') engine.setQuality(v);
       sync();
     }));
   });
@@ -42,7 +47,8 @@ export function mountControls(engine, ui, el) {
   el.querySelector('.btn-reset').addEventListener('click', () => { engine.camera.position.set(0, 3, 40); engine.controls.target.set(0, 0, 0); });
   function sync() {
     for (const [k, seg] of Object.entries(segs)) {
-      const v = k === 'ecg' ? String(engine.modes.ecg) : k === 'flow' ? String(engine.modes.flow) : engine.cut.mode;
+      const v = k === 'ecg' ? String(engine.modes.ecg) : k === 'flow' ? String(engine.modes.flow)
+        : k === 'quality' ? engine.pipeline.quality : engine.cut.mode;
       seg.querySelectorAll('button').forEach((b) => b.classList.toggle('is-active', b.dataset.v === v));
     }
     el.querySelectorAll('[data-layer]').forEach((cb) => { cb.checked = engine.layers[cb.dataset.layer].visible; });
@@ -50,5 +56,6 @@ export function mountControls(engine, ui, el) {
     level.hidden = engine.cut.mode !== 'sax'; levelInput.value = String(engine.cut.saxLevel);
   }
   sync();
+  engine.on('quality', sync);   // автоснижение тоже должно отражаться в панели
   return { sync };
 }

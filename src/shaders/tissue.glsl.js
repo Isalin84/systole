@@ -76,10 +76,14 @@ vec2 sysGlow() {
   float act = vClock > 0.5 ? uPOnset + vAct * uPqScale : vAct;
   float ph = mod(uT - act + 2.0 * uRR, uRR);
   float apd = vClock > 0.5 ? uApdAtr : mix(uApdEndo, uApdEpi, vDepth);
-  float front = exp(-ph / 22.0);
+  // Постоянная спада задаёт ширину полосы фронта. Времена прорыва на
+  // эпикард укладываются примерно в 30 мс, поэтому при 22 мс к концу QRS
+  // светилась вся поверхность сразу и ход волны переставал читаться.
+  // 9 мс — полоса около 0,5 см: видно, как фронт идёт от верхушки к основанию.
+  float front = exp(-ph / 9.0);
   float plateau = 1.0 - smoothstep(apd - 50.0, apd + 30.0, ph);
   float base = smoothstep(0.0, 3.0, ph) * plateau;
-  return vec2(base, base * 0.55 * front);
+  return vec2(base, base * 0.5 * front);
 }
 ${FIBER_DIR_GLSL}
 // Шум, растянутый вдоль волокна.

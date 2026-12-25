@@ -25,9 +25,32 @@ export function createEngine({ canvas, quality = 'high' } = {}) {
   const pipeline = createPipeline(renderer, scene, camera, quality);
   setGlowGain(pipeline.glowGain);
   const bufSize = new THREE.Vector2();
-  function syncPipelineSize() { renderer.getDrawingBufferSize(bufSize); pipeline.setSize(bufSize.x, bufSize.y); }
+  function syncPipelineSize() { renderer.getDrawingBufferSize(bufSize); pipeline.setSize(bufSize.x, bufSize.y); if (flow) flow.setViewport(bufSize.x, bufSize.y); }
   // Качество: high — затенение и ореол, medium — только ореол, off — прямой рендер.
-  function setQuality(q) { pipeline.setQuality(q); setGlowGain(pipeline.glowGain); emit('quality', q); }
+  function setQuality(q, auto = false) { pipeline.setQuality(q); setGlowGain(pipeline.glowGain); emit('quality', q, auto); }
+
+  // Автоснижение качества на слабой машине.
+  //
+  // Меряется интервал между кадрами, а не время вызова pipeline.render():
+  // вызовы WebGL уходят в очередь, и на CPU рендер «занимает» пару
+  // миллисекунд, даже когда GPU не укладывается в кадр.
+  //
+  // Интервалы длиннее upperMs не считаются вовсе: так отсекается торможение
+  // фоновой вкладки, где браузер сам режет частоту кадров до единиц в
+  // секунду и любая машина выглядела бы медленной. Качество только
+  // понижается — иначе у порога переключатель дребезжал бы.
+  const AUTO = { warmup: 90, window: 60, limitMs: 24, upperMs: 250 };
+  let counted = 0, slow = 0, warm = 0, autoDone = false;
+  function autoQuality(dt) {
+    if (autoDone || pipeline.quality === 'off') return;
+    if (dt > AUTO.upperMs) return;
+    if (++warm < AUTO.warmup) return;      // первые кадры компилируют шейдеры
+    if (dt > AUTO.limitMs) slow++;
+    if (++counted < AUTO.window) return;
+    if (slow > AUTO.window / 2) setQuality(pipeline.quality === 'high' ? 'medium' : 'off', true);
+    else autoDone = true;                  // уложились — больше не вмешиваемся
+    counted = 0; slow = 0;
+  }
   const listeners = {};
   const on = (ev, fn) => { (listeners[ev] ||= []).push(fn); return () => { listeners[ev] = listeners[ev].filter((f) => f !== fn); }; };
   const emit = (ev, ...a) => { for (const f of listeners[ev] || []) f(...a); };
@@ -44,6 +67,7 @@ export function createEngine({ canvas, quality = 'high' } = {}) {
   const valves = buildValves({ materials });
   const coronaries = buildCoronaries({ material: materials.coronary, occlusionMaterial: materials.occlusion });
   const flow = buildFlow({ vessels });
+  syncPipelineSize();
   const conductionTree = buildConductionTree();
   heart.add(ventricles.group, atria.group, vessels.group, valves.group, coronaries.group, flow.points, conductionTree.group);
 
@@ -155,6 +179,7 @@ export function createEngine({ canvas, quality = 'high' } = {}) {
   function setSpeed(s) { clock.speed = s; }
 
   // Кадр: продвинуть часы, применить состояние, отрисовать.
+  let prevFrame = performance.now();
   function tick() {
     const now = performance.now();
     if (!clock.paused) clock.T += Math.min(100, now - clock.last) * clock.speed;
@@ -164,6 +189,7 @@ export function createEngine({ canvas, quality = 'high' } = {}) {
     controls.update();
     cut.update();
     pipeline.render();
+    autoQuality(now - prevFrame); prevFrame = now;
   }
 
   // Снимок в файл через dev-сервер: engine.shot('front', 1600, 1000) → POST /shot.
